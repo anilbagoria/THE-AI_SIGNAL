@@ -1,0 +1,126 @@
+// Prisma Schema for CollegeIQ Platform
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String         @id @default(cuid())
+  name         String
+  email        String         @unique
+  passwordHash String
+  role         String         @default("user")
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  reviews      Review[]
+  savedColleges SavedCollege[]
+
+  @@map("users")
+}
+
+model College {
+  id             String         @id @default(cuid())
+  name           String
+  slug           String         @unique
+  shortName      String?
+  city           String
+  state          String
+  location       String
+  establishedYear Int?
+  type           String         // "IIT", "NIT", "IIIT", "BITS", "State University", "Private"
+  campusSize     String?        // e.g. "500 Acres"
+  nirfRank       Int?
+  fees           Int            // Annual tuition fees in INR
+  rating         Float          @default(4.0)
+  reviewCount    Int            @default(0)
+  description    String         @db.Text
+  averagePackage Float          // LPA (Lakhs Per Annum)
+  highestPackage Float          // LPA
+  medianPackage  Float?         // LPA
+  placementRate  Float?         // Percentage (e.g. 92.5)
+  topRecruiters  String?        // Comma separated e.g. "Google, Microsoft, Amazon"
+  image          String         // URL or clean image path
+  website        String?
+  facilities     String?        // Comma-separated list e.g. "Hostel, Library, Sports, Labs, WiFi, Cafeteria"
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  courses        Course[]
+  reviews        Review[]
+  savedBy        SavedCollege[]
+  cutoffs        Cutoff[]
+
+  @@index([state])
+  @@index([type])
+  @@index([rating])
+  @@index([fees])
+  @@index([averagePackage])
+  @@map("colleges")
+}
+
+model Course {
+  id        String   @id @default(cuid())
+  collegeId String
+  name      String   // e.g. "B.Tech Computer Science & Engineering"
+  degree    String   // "B.Tech", "M.Tech", "MBA", "B.Arch", "Dual Degree", "B.Sc"
+  duration  String   // "4 Years"
+  fees      Int      // Total course fees or annual fee
+  seats     Int?
+  college   College  @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+
+  @@index([collegeId])
+  @@map("courses")
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  collegeId String
+  userId    String
+  rating    Float
+  title     String?
+  comment   String   @db.Text
+  category  String?  // e.g. "Academics", "Campus Life", "Placements"
+  createdAt DateTime @default(now())
+  college   College  @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([collegeId])
+  @@index([userId])
+  @@map("reviews")
+}
+
+model SavedCollege {
+  id        String   @id @default(cuid())
+  userId    String
+  collegeId String
+  createdAt DateTime @default(now())
+  college   College  @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, collegeId])
+  @@index([userId])
+  @@index([collegeId])
+  @@map("saved_colleges")
+}
+
+model Cutoff {
+  id          String   @id @default(cuid())
+  collegeId   String
+  exam        String   // "JEE Main", "JEE Advanced", "BITSAT", "GATE", "CAT", "MHT CET"
+  courseName  String?  // e.g. "Computer Science and Engineering"
+  category    String   // "General", "OBC", "EWS", "SC", "ST"
+  quota       String   @default("All India") // "Home State", "Other State", "All India"
+  year        Int      @default(2024)
+  round       Int      @default(1)
+  openingRank Int?
+  closingRank Int      // Key benchmark rank
+  college     College  @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+
+  @@index([collegeId])
+  @@index([exam, category, closingRank])
+  @@map("cutoffs")
+}
